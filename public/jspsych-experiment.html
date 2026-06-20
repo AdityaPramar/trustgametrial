@@ -1,0 +1,523 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trust Game – Demo</title>
+
+  <link href="https://unpkg.com/jspsych@7.3.4/css/jspsych.css" rel="stylesheet" />
+
+  <style>
+    html, body {
+      width: 100%; height: 100%;
+      margin: 0; padding: 0; overflow-x: hidden;
+    }
+    #jspsych-target {
+      width: 100%; min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      box-sizing: border-box;
+    }
+    .jspsych-content, .jspsych-content * { line-height: 1.6; }
+    .jspsych-content p  { margin: 0 0 0.9em 0; }
+    .jspsych-content h2, .jspsych-content h3 { margin: 0 0 0.6em 0; }
+    .jspsych-content { max-width: 860px; }
+
+    .center { text-align: center; }
+    .big    { font-size: 28px; }
+    .mid    { font-size: 22px; }
+    .small  { font-size: 16px; color: #444; }
+    .spacer { height: 18px; }
+
+    .amount-preview { font-size: 28px; font-weight: 700; margin-top: 10px; }
+
+    .demo-banner {
+      display: inline-block;
+      background: #fff3cd;
+      border: 1px solid #ffc107;
+      color: #856404;
+      border-radius: 8px;
+      padding: 6px 16px;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 14px;
+      letter-spacing: 0.04em;
+    }
+
+    .game-board {
+      width: 600px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .gb-opponent, .gb-player {
+      display: flex; align-items: center; gap: 14px;
+      padding: 8px 12px; justify-content: flex-start;
+    }
+    .gb-avatar { font-size: 48px; line-height: 1; }
+    .gb-name   { font-size: 16px; font-weight: 700; }
+    .gb-total  { font-size: 14px; color: #555; }
+    .gb-mid {
+      text-align: center; margin: 12px 0;
+      font-size: 15px; color: #444;
+      border-top: 1px dashed #ccc;
+      border-bottom: 1px dashed #ccc;
+      padding: 6px 0;
+    }
+
+    .bar-row {
+      display: flex; align-items: center;
+      gap: 10px; padding: 6px 16px;
+    }
+    .bar-label {
+      font-size: 13px; color: #666;
+      width: 70px; text-align: right; flex-shrink: 0;
+    }
+    .bar-track {
+      flex: 1; height: 28px; background: #e8e8e8;
+      border-radius: 14px; position: relative; overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%; border-radius: 14px; transition: width 0.6s ease;
+      display: flex; align-items: center; padding: 0 10px;
+      font-size: 13px; font-weight: 700;
+      box-sizing: border-box; min-width: 0;
+    }
+    .bar-fill.gold  { background: linear-gradient(90deg,#ffd700,#f0a500); color:#6b4f00; justify-content:flex-end; }
+    .bar-fill.green { background: linear-gradient(90deg,#66dd88,#2ecc71); color:#145a32; justify-content:flex-end; }
+    .bar-fill.red   { background: linear-gradient(90deg,#ff8888,#e74c3c); color:#5a0000; justify-content:flex-end; }
+
+    @keyframes barGrow {
+      0%   { max-width: 0 }
+      100% { max-width: 100% }
+    }
+    .bar-fill.grow { animation: barGrow 0.8s ease-out forwards; }
+
+    @keyframes float {
+      0%,100% { transform: translateY(0) }
+      50%      { transform: translateY(-8px) }
+    }
+    .thinking-bubble {
+      display: inline-block; background: #f0f0f0;
+      border-radius: 16px; padding: 6px 16px;
+      font-size: 15px; color: #666;
+      animation: float 1.5s ease-in-out infinite;
+    }
+
+    .icon-choices {
+      display: flex; gap: 24px; justify-content: center; margin: 18px 0;
+    }
+    .icon-choice {
+      cursor: pointer; text-align: center;
+      padding: 12px 18px;
+      border: 3px solid transparent; border-radius: 16px;
+      transition: 0.2s;
+    }
+    .icon-choice:hover        { border-color:#aaa; background:#f8f8f8; }
+    .icon-choice.selected     { border-color:#4a90d9; background:#e8f0fe; }
+    .icon-choice .ic-emoji    { font-size: 56px; }
+    .icon-choice .ic-label    { font-size: 14px; margin-top: 4px; }
+
+    @keyframes spin {
+      0%   { transform: rotate(0deg) }
+      100% { transform: rotate(360deg) }
+    }
+    .spinner {
+      width:60px; height:60px;
+      border:6px solid #ddd; border-top:6px solid #555;
+      border-radius:50%;
+      animation: spin 1s linear infinite;
+      margin: 24px auto 0;
+    }
+
+    .complete-wrap { text-align: center; padding: 40px 20px; }
+    .complete-wrap .trophy { font-size: 72px; margin-bottom: 16px; }
+    .complete-wrap h2 { font-size: 28px; margin-bottom: 10px; }
+    .complete-wrap p  { font-size: 18px; color: #444; margin-bottom: 8px; }
+    .complete-wrap .note { font-size: 14px; color: #888; margin-top: 20px; border-top:1px solid #eee; padding-top:14px; }
+
+    input[type="range"].slider-hidden-thumb::-webkit-slider-thumb { opacity:0; }
+    input[type="range"].slider-hidden-thumb::-moz-range-thumb     { opacity:0; }
+  </style>
+
+  <script src="https://unpkg.com/jspsych@7.3.4"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-button-response@1.1.3"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-instructions@1.1.3"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-survey-text@1.1.3"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-slider-response@1.1.3"></script>
+  <script src="https://unpkg.com/@jspsych/plugin-html-keyboard-response@1.1.3"></script>
+</head>
+
+<body>
+  <div id="jspsych-target"></div>
+</body>
+
+<script>
+"use strict";
+
+const PARAMS = {
+  mu_high:     0.343,
+  sigma_eta:   0.01,
+  sigma_delta: 0.02,
+  r_min:       0.25,
+  r_max:       0.55,
+  kappa:       0.20,
+  theta:       0.25,
+  lambda:      0.30,
+  multiplier:  3,
+  endowment:   100,
+  invest_step: 1,
+  invest_min:  30,
+  invest_max:  100,
+};
+
+const DEMO_ROUNDS = 4;
+
+function randn() {
+  let u = 0, v = 0;
+  while (u === 0) u = Math.random();
+  while (v === 0) v = Math.random();
+  return Math.sqrt(-2.0 * Math.log(u)) * Math.cos(2.0 * Math.PI * v);
+}
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+const AMOUNTS = Array.from(
+  { length: (PARAMS.invest_max - PARAMS.invest_min) / PARAMS.invest_step + 1 },
+  (_, i) => PARAMS.invest_min + i * PARAMS.invest_step
+);
+
+const PLAYER_ICONS = [
+  { emoji: "🐱", label: "Cat"    },
+  { emoji: "🐶", label: "Dog"    },
+  { emoji: "🐰", label: "Rabbit" },
+];
+
+const GAME = { playerName: "", playerIcon: "🐱", playerTotal: 0, opponentTotal: 0 };
+
+const DEMO_DELTA = randn() * PARAMS.sigma_delta;
+let repStock = 0;
+
+function computeReturn(g, s_prev) {
+  const eta = randn() * PARAMS.sigma_eta;
+  const r   = clamp(PARAMS.mu_high + DEMO_DELTA + PARAMS.kappa * s_prev + eta,
+                    PARAMS.r_min, PARAMS.r_max);
+  const received = PARAMS.multiplier * g;
+  const y  = clamp(Math.round(received * r), 0, received);
+  const s_next = (1 - PARAMS.lambda) * s_prev + PARAMS.lambda * (g / 100 - PARAMS.theta);
+  return { y, r, s_next };
+}
+
+function makeBar(label, yen, barUnit, cssClass, extraBarClass) {
+  const barCls = extraBarClass
+    ? `bar-fill ${cssClass} ${extraBarClass}`
+    : `bar-fill ${cssClass}`;
+  if (yen <= 0) {
+    return `<div class="bar-row">
+      <div class="bar-label">${label}</div>
+      <div class="bar-track"><div class="${barCls}" style="width:0%"></div></div>
+    </div>`;
+  }
+  let remaining = yen;
+  const rows = [];
+  const numRows = Math.ceil(yen / barUnit);
+  for (let i = 0; i < numRows; i++) {
+    const seg = Math.min(remaining, barUnit);
+    remaining -= seg;
+    const pct  = (seg / barUnit) * 100;
+    const showLabel = i === 0 ? label : "";
+    const text = (i === numRows - 1) ? `${yen} pts` : "";
+    rows.push(`<div class="bar-row">
+      <div class="bar-label">${showLabel}</div>
+      <div class="bar-track"><div class="${barCls}" style="width:${pct}%">${text}</div></div>
+    </div>`);
+  }
+  return rows.join("");
+}
+
+function makeGameBoard({ roundNum, oppIcon, oppName, oppBarsHtml, playerBarsHtml, content }) {
+  return `
+  <div class="game-board">
+    <div style="text-align:center; margin-bottom:6px;">
+      <span class="demo-banner">🧪 DEMO – Sample Round</span>
+    </div>
+    <div class="gb-opponent">
+      <div class="gb-avatar">${oppIcon}</div>
+      <div>
+        <div class="gb-name">${oppName}</div>
+        <div class="gb-total">Total: <span id="opp-total">${GAME.opponentTotal}</span> pts</div>
+      </div>
+    </div>
+    <div id="opp-bars">${oppBarsHtml || ""}</div>
+    <div class="gb-mid">Round ${roundNum} of ${DEMO_ROUNDS}</div>
+    <div id="my-bars">${playerBarsHtml || ""}</div>
+    <div class="gb-player">
+      <div class="gb-avatar">${GAME.playerIcon}</div>
+      <div>
+        <div class="gb-name">${GAME.playerName}</div>
+        <div class="gb-total">Total: <span id="my-total">${GAME.playerTotal}</span> pts</div>
+      </div>
+    </div>
+    ${content || ""}
+  </div>`;
+}
+
+function makeFixationISI() {
+  return {
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: '<div style="font-size:40px;text-align:center;">+</div>',
+    choices: "NO_KEYS",
+    trial_duration: randInt(1000, 2000),
+  };
+}
+
+function instructionPage(html) {
+  return {
+    type: jsPsychHtmlButtonResponse,
+    stimulus: `<div class="mid" style="max-width:720px;margin:0 auto;">${html}</div>`,
+    choices: ["Next →"],
+  };
+}
+
+// ── Store last investment result directly – no jsPsych.data lookup needed ──
+const roundData = {};
+
+const timeline = [];
+
+/* 1. Name entry */
+timeline.push({
+  type: jsPsychSurveyText,
+  questions: [{
+    prompt: `<div class="center">
+      <span class="demo-banner">🧪 DEMO VERSION</span>
+      <h2 style="margin-top:12px;">Enter your username</h2>
+      <p class="small">This name will appear on the game board during the demo.</p>
+    </div>`,
+    name: "handle",
+    required: true,
+    placeholder: "e.g. alex_99"
+  }],
+  on_finish: (data) => { GAME.playerName = data.response.handle || "Player"; }
+});
+
+/* 2. Icon selection */
+timeline.push({
+  type: jsPsychHtmlButtonResponse,
+  stimulus: `
+  <div class="center">
+    <span class="demo-banner">🧪 DEMO VERSION</span>
+    <h2 style="margin-top:12px;">Choose your avatar</h2>
+    <div class="icon-choices">
+      ${PLAYER_ICONS.map((ic, i) => `
+        <div class="icon-choice${i===0?" selected":""}" data-idx="${i}" onclick="
+          document.querySelectorAll('.icon-choice').forEach(e=>e.classList.remove('selected'));
+          this.classList.add('selected');
+          window.__selectedIcon=${i};
+        ">
+          <div class="ic-emoji">${ic.emoji}</div>
+          <div class="ic-label">${ic.label}</div>
+        </div>`).join("")}
+    </div>
+  </div>`,
+  choices: ["Confirm"],
+  on_load:   () => { window.__selectedIcon = 0; },
+  on_finish: () => {
+    const idx = window.__selectedIcon ?? 0;
+    GAME.playerIcon = PLAYER_ICONS[idx].emoji;
+  }
+});
+
+/* 3. Instructions */
+timeline.push({ timeline: [
+  instructionPage(`
+    <p><strong>Welcome to the Trust Game – Demo</strong></p>
+    <p>In this task you will interact with a partner over several rounds of
+    <em>investment</em> and <em>return</em>.</p>
+    <p>This demo consists of <strong>${DEMO_ROUNDS} rounds</strong> and shows you
+     how the real experiment works. No data is saved.</p>
+  `),
+  instructionPage(`
+    <p><strong>How each round works</strong></p>
+    <p><strong>Step 1 – Invest (you → partner)</strong><br>
+    Each round you start with <strong>100 points</strong>.
+    Use the slider to choose how many points to invest.
+    Whatever you invest is <strong>tripled</strong> before it reaches your partner.</p>
+    <p><strong>Step 2 – Return (partner → you)</strong><br>
+    The partner then sends some portion of that tripled amount back to you.
+    You cannot refuse the return.</p>
+    <p>Your earnings for the round = <em>(100 − investment) + return</em>.</p>
+  `),
+  instructionPage(`
+    <p><strong>Questionnaires (in the real experiment)</strong></p>
+    <p>In the full study, certain questions are probed during and after the experiment.</p>
+    <p>However, for the purpose of this trial, we have omitted them.</p>
+    <p class="small"></p>
+  `),
+  instructionPage(`
+    <p><strong>Ready to begin?</strong></p>
+    <p>You are about to play <strong>${DEMO_ROUNDS} demo rounds</strong>
+    against a partner called <strong>Adit</strong>.</p>
+    <p>Use the slider on the investment screen to set your investment,
+    then click <em>Confirm</em>.</p>
+    <p>Click <strong>Next →</strong> when you are ready to start.</p>
+  `),
+]});
+
+/* 4. Demo rounds */
+const OPP_ICON = "😊";
+const OPP_NAME = "Adit";
+
+for (let round = 1; round <= DEMO_ROUNDS; round++) {
+  const roundNum = round;
+
+  /* 4a – Investment screen */
+  timeline.push({
+    type: jsPsychHtmlSliderResponse,
+    stimulus: () => makeGameBoard({
+      roundNum, oppIcon: OPP_ICON, oppName: OPP_NAME,
+      playerBarsHtml: makeBar("Balance", PARAMS.endowment, PARAMS.endowment, "gold", ""),
+      oppBarsHtml: "",
+      content: `
+      <div class="center" style="margin-top:12px;">
+        <div id="invest-preview" class="amount-preview">
+          Investment: — pts &nbsp;→&nbsp; partner receives <strong>×${PARAMS.multiplier}</strong>
+        </div>
+        <div id="keep-preview" class="small">Points kept: —</div>
+      </div>`
+    }),
+    min: 0,
+    max: AMOUNTS.length - 1,
+    step: 1,
+    slider_start: Math.floor(AMOUNTS.length / 2),
+    labels: [
+      String(PARAMS.invest_min), "",
+      String(Math.round((PARAMS.invest_min + PARAMS.invest_max) / 2)),
+      "", String(PARAMS.invest_max)
+    ],
+    button_label: "Confirm",
+    require_movement: true,
+    data: { trial_kind: "invest", round: roundNum },
+
+    on_load: () => {
+      const slider  = document.querySelector("input[type='range']");
+      const invP    = document.getElementById("invest-preview");
+      const keepP   = document.getElementById("keep-preview");
+      const barsEl  = document.getElementById("my-bars");
+      const oppBars = document.getElementById("opp-bars");
+      if (!slider) return;
+      slider.classList.add("slider-hidden-thumb");
+
+      const reveal = () => {
+        slider.classList.remove("slider-hidden-thumb");
+        const g    = AMOUNTS[parseInt(slider.value)];
+        const keep = PARAMS.endowment - g;
+        const opp  = g * PARAMS.multiplier;
+        invP.innerHTML    = `Investment: <strong>${g} pts</strong> → partner receives <strong>${opp} pts</strong>`;
+        keepP.textContent = `Points kept: ${keep}`;
+        barsEl.innerHTML  = makeBar("Balance", keep, PARAMS.endowment, "gold", "");
+        oppBars.innerHTML = makeBar("Receives", opp, PARAMS.endowment, "green", "");
+      };
+      slider.addEventListener("input",       reveal);
+      slider.addEventListener("pointerdown", reveal);
+    },
+
+    on_finish: (data) => {
+      const g = AMOUNTS[parseInt(data.response)];
+      const result = computeReturn(g, repStock);
+      repStock = result.s_next;
+
+      // Store in plain object – no jsPsych.data lookup needed later
+      roundData[roundNum] = {
+        investment:    g,
+        keep:          PARAMS.endowment - g,
+        return_amount: result.y,
+        earnings:      (PARAMS.endowment - g) + result.y,
+        oppKept:       PARAMS.multiplier * g - result.y,
+      };
+    }
+  });
+
+  /* 4b – Thinking screen */
+  timeline.push({
+    type: jsPsychHtmlKeyboardResponse,
+    stimulus: () => {
+      const d = roundData[roundNum] || { investment: 50, keep: 50 };
+      return makeGameBoard({
+        roundNum, oppIcon: OPP_ICON, oppName: OPP_NAME,
+        playerBarsHtml: makeBar("Balance", d.keep, PARAMS.endowment, "gold", ""),
+        oppBarsHtml:
+          makeBar("Receives", d.investment * PARAMS.multiplier, PARAMS.endowment, "green", "grow") +
+          `<div style="text-align:center;margin-top:8px;">
+             <span class="thinking-bubble">Thinking…</span>
+           </div>`,
+        content: ""
+      });
+    },
+    choices: "NO_KEYS",
+    trial_duration: randInt(1500, 3000),
+  });
+
+  /* 4c – Return display */
+  timeline.push({
+    type: jsPsychHtmlButtonResponse,
+    stimulus: () => {
+      const d = roundData[roundNum];
+      GAME.playerTotal   += d.earnings;
+      GAME.opponentTotal += d.oppKept;
+      return makeGameBoard({
+        roundNum, oppIcon: OPP_ICON, oppName: OPP_NAME,
+        oppBarsHtml:    makeBar("Kept", d.oppKept, PARAMS.endowment, "red", ""),
+        playerBarsHtml:
+          makeBar("Balance", d.keep, PARAMS.endowment, "gold", "") +
+          makeBar("Return",  d.return_amount, PARAMS.endowment, "green", "grow"),
+        content: `
+        <div class="center mid" style="margin-top:12px;">
+          <p>Your investment: <strong>${d.investment} pts</strong> → partner received: ${PARAMS.multiplier * d.investment} pts</p>
+          <p>Partner returned: <strong>${d.return_amount} pts</strong></p>
+          <p>Your earnings this round: <strong>${d.earnings} pts</strong></p>
+        </div>`
+      });
+    },
+    choices: ["Next"],
+  });
+
+  /* 4d – ISI */
+  if (round < DEMO_ROUNDS) timeline.push(makeFixationISI());
+}
+
+/* 5. Completion screen */
+timeline.push({
+  type: jsPsychHtmlButtonResponse,
+  stimulus: () => `
+  <div class="complete-wrap">
+    <div class="trophy">🏆</div>
+    <h2>Demo Complete!</h2>
+    <p>You finished all <strong>${DEMO_ROUNDS} demo rounds</strong>.</p>
+    <p>Your total score: <strong>${GAME.playerTotal} points</strong></p>
+    <div class="note">
+      <p><strong>What you just experienced is a sample of the full Trust Game experiment.</strong></p>
+      <p>In the real study will play against <strong>8 different partners</strong>
+         across short (4–5 rounds) and long (10–12 rounds) blocks, followed by
+         short questionnaires and a donation decision.</p>
+      <p>No data was recorded during this demo. Thank you for trying it out!</p>
+    </div>
+  </div>`,
+  choices: ["Close Demo"],
+  on_finish: () => {
+    document.getElementById("jspsych-target").innerHTML = `
+    <div style="text-align:center;font-family:sans-serif;padding:60px 20px;">
+      <div style="font-size:56px;margin-bottom:16px;">✅</div>
+      <h2 style="font-size:24px;margin-bottom:10px;">Demo session ended.</h2>
+      <p style="color:#555;font-size:16px;">You can close this window.</p>
+    </div>`;
+  }
+});
+
+/* Run */
+let jsPsych;
+window.addEventListener("load", () => {
+  jsPsych = initJsPsych({ display_element: "jspsych-target" });
+  jsPsych.run(timeline);
+});
+</script>
+</html>
