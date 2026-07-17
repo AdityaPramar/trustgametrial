@@ -419,70 +419,6 @@ body {
     #debug-info .label {
       color: #aaa;
     }
-
-    /* デバッグ用スキップボタン */
-    #debug-skip-btn {
-      position: fixed;
-      bottom: 16px;
-      right: 16px;
-      z-index: 99999;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: bold;
-      background: #e74c3c;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-    }
-
-    #debug-skip-btn:hover {
-      background: #c0392b;
-    }
-
-    /* ラウンドスキップボタン */
-    #skip-round-btn {
-      position: fixed;
-      bottom: 16px;
-      left: 16px;
-      z-index: 99999;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: bold;
-      background: #4a90d9;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-      display: none;
-    }
-
-    #skip-round-btn:hover {
-      background: #3a73ad;
-    }
-
-    /* ゴーストラウンドへスキップボタン */
-    #skip-to-ghost-btn {
-      position: fixed;
-      bottom: 16px;
-      right: 16px;
-      z-index: 99999;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: bold;
-      background: #9b59b6;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-    }
-
-    #skip-to-ghost-btn:hover {
-      background: #7d3c98;
-    }
   </style>
 
   <script src="https://unpkg.com/jspsych@7.3.4"></script>
@@ -503,12 +439,6 @@ body {
 
   <!-- ===== Debug UI ===== -->
   <div id="debug-info"></div>
-
-  <!-- ===== Skip Round Button ===== -->
-  <button id="skip-round-btn" type="button">次のマッチングへスキップ</button>
-
-  <!-- ===== Skip To Next Ghost Round Button ===== -->
-  <button id="skip-to-ghost-btn" type="button">次のゴーストラウンドへスキップ</button>
 
 </body>
 <script type="module">
@@ -597,8 +527,6 @@ body {
     G2: { min: 40, max: 70 }, // 中投資
     G3: { min: 0, max: 30 }, // 低投資
   };
-  const GHOST_ICON = "👻";
-  const GHOST_NAME = "???";
   // ゴーストラウンドの長さも通常ブロックと同様に短期/長期をランダム割り当て
   const GHOST_ROUND_PARAMS = {
     short_min: 3,
@@ -801,9 +729,15 @@ body {
        ランダムに割り当てた複数ラウンドのミニブロックとして構成する
      ・このラウンドのtrial_kindは "ghost_*" で統一し、
        Firebaseアップロード処理・CSV書き出しの両方で除外する
+     ・ゴースト役のアイコン／ハンドルネームは、通常ブロックの相手と同じ
+       プール（OPPONENT_ICONS / OPPONENT_NAMES）からランダムに選ぶ
   ========================================================= */
   function buildGhostRoundTimeline(ghostType, afterBlockNum) {
     const strat = GHOST_STRATEGIES[ghostType];
+
+    // 通常の相手と同じプールからアイコン・名前をランダムに選ぶ
+    const ghostIcon = OPPONENT_ICONS[randInt(0, OPPONENT_ICONS.length - 1)].emoji;
+    const ghostName = OPPONENT_NAMES[randInt(0, OPPONENT_NAMES.length - 1)];
 
     // 通常ブロックと同様、短期/長期をランダムに割り当てる
     const ghostDuration = Math.random() < 0.5 ? "short" : "long";
@@ -821,7 +755,7 @@ body {
       type: jsPsychHtmlButtonResponse,
       stimulus: `
         <div class="center mid">
-          <div style="font-size:56px;">${GHOST_ICON}</div>
+          <div style="font-size:56px;">${ghostIcon}</div>
           <p><strong>ゴーストラウンド</strong></p>
           <p>今回は相手が先に投資します。<br>あなたは相手にいくら返すかを決めてください。</p>
           <p>この相手とのやり取り回数：<strong>${ghostDurationLabel}</strong></p>
@@ -830,7 +764,8 @@ body {
       data: {
         phase: "ghost_round", trial_kind: "ghost_intro",
         ghost_type: ghostType, after_block: afterBlockNum,
-        ghost_duration: ghostDuration, ghost_num_rounds: numGhostRounds
+        ghost_duration: ghostDuration, ghost_num_rounds: numGhostRounds,
+        ghost_icon: ghostIcon, ghost_name: ghostName
       }
     });
 
@@ -846,8 +781,8 @@ body {
         type: jsPsychHtmlKeyboardResponse,
         stimulus: () => makeGameBoardHtml({
           midLabel,
-          oppIcon: GHOST_ICON,
-          oppName: GHOST_NAME,
+          oppIcon: ghostIcon,
+          oppName: ghostName,
           oppBarsHtml: makeBar("投資", oppInvest, PARAMS.endowment, "gold", "grow"),
           playerBarsHtml: makeBar("受取", received, PARAMS.endowment, "green", "grow"),
           content: `<div class="center mid" style="margin-top:12px;">
@@ -868,8 +803,8 @@ body {
         type: jsPsychHtmlSliderResponse,
         stimulus: () => makeGameBoardHtml({
           midLabel,
-          oppIcon: GHOST_ICON,
-          oppName: GHOST_NAME,
+          oppIcon: ghostIcon,
+          oppName: ghostName,
           oppBarsHtml: makeBar("投資", oppInvest, PARAMS.endowment, "gold", ""),
           playerBarsHtml: makeBar("受取", received, PARAMS.endowment, "green", ""),
           content: `
@@ -925,8 +860,8 @@ body {
           const y = dec.return_amount;
           return makeGameBoardHtml({
             midLabel,
-            oppIcon: GHOST_ICON,
-            oppName: GHOST_NAME,
+            oppIcon: ghostIcon,
+            oppName: ghostName,
             oppBarsHtml: makeBar("受取", y, PARAMS.endowment, "green", "grow"),
             playerBarsHtml: makeBar("手元", received - y, PARAMS.endowment, "gold", ""),
             content: `<div class="center mid" style="margin-top:12px;">
@@ -1702,7 +1637,6 @@ body {
     });
 
     // ラウンド本編とブロック終了時質問を1つのネストタイムラインにまとめる。
-    // こうすることで「スキップ」ボタンが一度で両方を飛ばし、次のマッチングへ進む。
     timeline.push({ timeline: [...roundsTimeline, ...blockEndTimeline] });
 
     // --- ゴーストラウンド挿入（3・5・7ブロック目の直後） ---
@@ -1955,54 +1889,10 @@ localStorage.removeItem("participant_mail");
   }
 }
 
-  // スキップ対象となる trial_kind（ラウンド本編＋ブロック終了時質問＋ゴーストラウンド本編）
-  const SKIPPABLE_TRIAL_KINDS = new Set([
-    "invest", "contemplation", "return_display",
-    "mini_q_goodwill", "mini_q_expectancy", "isi", "block_end_q",
-    "ghost_reveal", "ghost_return_decision", "ghost_result"
-  ]);
-
-  const skipRoundBtn = document.getElementById("skip-round-btn");
-  skipRoundBtn.addEventListener("click", () => {
-    if (jsPsych) jsPsych.endCurrentTimeline();
-  });
-
-  // ゴーストラウンドまでスキップするフラグ。
-  // trueの間、on_trial_start内で「ghost_round」フェーズ以外の
-  // タイムラインを次々とendCurrentTimeline()で終了させ、
-  // 次のゴーストラウンドに到達したら自動的に解除する。
-  let skipToGhostActive = false;
-  const skipToGhostBtn = document.getElementById("skip-to-ghost-btn");
-  skipToGhostBtn.addEventListener("click", () => {
-    if (!jsPsych) return;
-    skipToGhostActive = true;
-    jsPsych.endCurrentTimeline();
-  });
-
   function startExperiment() {
     jsPsych = initJsPsych({
   display_element: "jspsych-target",
-  on_trial_start: (trial) => {
-    const kind = trial?.data?.trial_kind;
-    const phase = trial?.data?.phase;
-
-    if (skipToGhostActive) {
-      if (phase === "ghost_round") {
-        // ゴーストラウンドに到達したのでスキップを解除し、通常通り表示する
-        skipToGhostActive = false;
-      } else {
-        // まだゴーストラウンドではないので、このタイムラインを即座に終了して先へ進む
-        skipRoundBtn.style.display = "none";
-        jsPsych.endCurrentTimeline();
-        return;
-      }
-    }
-
-    const showSkip = (phase === "trust_game" || phase === "ghost_round") && SKIPPABLE_TRIAL_KINDS.has(kind);
-    skipRoundBtn.style.display = showSkip ? "inline-block" : "none";
-  },
   on_finish: async () => {
-    skipRoundBtn.style.display = "none";
     document.getElementById("jspsych-target").innerHTML =
       `<div style="text-align:center;font-size:20px;font-family:sans-serif;">
         <p>データを保存しています...</p>
@@ -2036,23 +1926,6 @@ localStorage.removeItem("participant_mail");
   }
   
 });
-
-    //const skipBtn = document.createElement("button");
-
-    //skipBtn.id = "debug-skip-btn";
-    //skipBtn.textContent = "DEBUG: Skip to End";
-
-    //skipBtn.onclick = () => {
-
-    //  if (!confirm("Jump directly to experiment end?")) {
-    //    return;
-    //  }
-
-    //  jsPsych.endExperiment("DEBUG_SKIP");
-
-    //};
-
-    //document.body.appendChild(skipBtn);
 
     jsPsych.run(timeline);
   }
